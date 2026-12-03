@@ -12,7 +12,7 @@ import threading
 import pythoncom
 from PySide6.QtWidgets import (
     QApplication, QWidget, QTextEdit, QVBoxLayout, QPushButton, QLabel, QComboBox, QHBoxLayout, QLineEdit, QSizePolicy,
-    QSpinBox, QCheckBox, QDialog
+    QSpinBox, QCheckBox, QDialog, QMessageBox
 )
 from PySide6.QtCore import Signal, QObject
 from PySide6.QtGui import QTextCursor, QColor, QIcon
@@ -40,9 +40,6 @@ class TTSWorker(threading.Thread):
         self.app = app
 
         self.single_language_only = False
-
-        self.repetition_times1 = 1
-        self.repetition_times2 = 1
 
         self.last_target_edit = None
         self.last_position = 0
@@ -74,7 +71,7 @@ class TTSWorker(threading.Thread):
             if not self.single_language_only:
                 self.app.signals.lineChanged.emit(self.app.current_index, "left")
 
-            for i in range(self.repetition_times1):
+            for i in range(self.app.repetition_times1):
                 if not self.app.chinese_voice_selected1:
                     self.app.gen_config1.extra = {"lang": self.app.voice_code1}
                     self.app.gen_config1.sid = self.app.speaker_id1
@@ -96,7 +93,7 @@ class TTSWorker(threading.Thread):
             if not self.single_language_only:
                 self.app.signals.lineChanged.emit(self.app.current_index, "right")
 
-                for i in range(self.repetition_times2):
+                for i in range(self.app.repetition_times2):
                     self.app.gen_config1.extra = {"lang": self.app.voice_code2}
                     self.app.gen_config1.sid = self.app.speaker_id2
                     self.app.gen_config1.speed = self.app.speed_factor
@@ -233,6 +230,9 @@ class TTSApp(QWidget):
         self.text1 = ""
         self.text2 = ""
 
+        self.repetition_times1 = 1
+        self.repetition_times2 = 1
+
         self.pause1 = 0.0
         self.pause2 = 0.0
 
@@ -309,6 +309,7 @@ class TTSApp(QWidget):
         self.repetition_spinbox1.setRange(1, 100)
         self.repetition_spinbox1.setValue(1)
         self.repetition_spinbox1.setFixedWidth(100)
+        self.repetition_spinbox1.valueChanged.connect(self.on_repetition_spinbox1_value_change)
         repetition_layout1.addWidget(self.repetition_spinbox1)
 
         self.repetition_label2 = QLabel(" times")
@@ -334,6 +335,7 @@ class TTSApp(QWidget):
 
         # Text edit 1
         self.text_edit1 = PlainTextEdit()
+        self.text_edit1.setPlaceholderText("Enter your text here.")
         language_vertical_layout1.addWidget(self.text_edit1)
         self.original_background1 = self.text_edit1.palette().base().color()
         self.text_edit1.textChanged.connect(self.text_changed)
@@ -386,6 +388,7 @@ class TTSApp(QWidget):
         self.repetition_spinbox2.setRange(1, 100)
         self.repetition_spinbox2.setValue(1)
         self.repetition_spinbox2.setFixedWidth(100)
+        self.repetition_spinbox2.valueChanged.connect(self.on_repetition_spinbox2_value_change)
         repetition_layout2.addWidget(self.repetition_spinbox2)
 
         repetition_label6 = QLabel(" times")
@@ -411,6 +414,7 @@ class TTSApp(QWidget):
 
         # Text edit 2
         self.text_edit2 = PlainTextEdit()
+        self.text_edit2.setPlaceholderText("Enter your text here.")
         language_vertical_layout2.addWidget(self.text_edit2)
         self.original_background2 = self.text_edit2.palette().base().color()
         self.text_edit2.textChanged.connect(self.text_changed)
@@ -444,9 +448,6 @@ class TTSApp(QWidget):
         self.signals.finished.connect(self.on_finished)
 
         self.is_playing = False
-
-        self.lines = []
-        self.text_modified = True
         self.current_index = 0
 
     def on_single_language_checkbox_changed(self, state):
@@ -509,12 +510,11 @@ class TTSApp(QWidget):
         font.setPointSize(self.font_sizes[index])
         self.text_edit2.setFont(font)
 
-    def update_speed(self):
-        try:
-            self.speed_factor = float(self.speed_edit.text())
-        except ValueError:
-            self.speed_edit.setText("1.0")
-            self.speed_factor = 1.0
+    def on_repetition_spinbox1_value_change(self):
+        self.repetition_times1 = self.repetition_spinbox1.value()
+
+    def on_repetition_spinbox2_value_change(self):
+        self.repetition_times2 = self.repetition_spinbox2.value()
 
     def update_pause1(self):
         try:
@@ -530,23 +530,41 @@ class TTSApp(QWidget):
             self.pause_edit2.setText("0.0")
             self.pause2 = 0.0
 
-    def toggle_play(self):
-        text_lines = self.text_edit1.toPlainText().splitlines()
-        if self.text_modified or not self.lines:
-            self.lines = text_lines
-            self.text_modified = False
-            self.current_index = 0
+    def update_speed(self):
+        try:
+            self.speed_factor = float(self.speed_edit.text())
+        except ValueError:
+            self.speed_edit.setText("1.0")
+            self.speed_factor = 1.0
 
-        if not self.lines:
+    def toggle_play(self):
+        if not self.text1:
+            self.text_edit1.clear()
+            self.text_edit1.setPlaceholderText("Content is empty.")
             return
+        else:
+            self.text_edit1.setPlaceholderText("Enter your text here.")
+
+        if not self.single_language_checkbox.isChecked():
+            if not self.text2:
+                self.text_edit2.clear()
+                self.text_edit2.setPlaceholderText("Content is empty.")
+                return
+            else:
+                self.text_edit2.setPlaceholderText("Enter your text here.")
+
+            if len(self.text1) != len(self.text2):
+                QMessageBox.warning(
+                    self,
+                    "Line Count Mismatch",
+                    f"Text 1 has {len(self.text1)} lines, while Text 2 has {len(self.text2)} lines.\nMake sure both sides have the same number of lines."
+                )
+                return
 
         if not self.is_playing:
             self.worker = TTSWorker(self)
 
             self.worker.single_language_only = self.single_language_checkbox.isChecked()
-
-            self.worker.repetition_times1 = self.repetition_spinbox1.value()
-            self.worker.repetition_times2 = self.repetition_spinbox2.value()
 
             self.worker._pause_event.set()
             self.worker.start()
@@ -766,7 +784,7 @@ class TTSApp(QWidget):
         else:
             ffmpeg_path = os.path.join(base_path, "ffmpeg-8.0-essentials_build", "bin", "ffmpeg")
 
-        output_ogg = os.path.join(current_dir, "Combined.ogg")
+        output_ogg = os.path.join(current_dir, "Output.ogg")
 
         subprocess.run([
             ffmpeg_path,
@@ -784,6 +802,12 @@ class TTSApp(QWidget):
 
         if os.path.exists(silent_01s_path):
             os.remove(silent_01s_path)
+
+        QMessageBox.information(
+            self,
+            "Complete",
+            f"Audio file has been saved."
+        )
 
         self.save_btn.setEnabled(True)
         self.save_btn.setText("💾 Save")
@@ -1104,7 +1128,13 @@ Unless required by applicable law or agreed to in writing, software distributed 
         event.accept()
 
     def text_changed(self):
-        self.text_modified = True
+        if self.worker is not None:
+            self.worker.stop()
+            self.worker = None
+
+        self.is_playing = False
+        self.current_index = 0
+        self.play_btn.setText("▶️ Play")
 
         if self.single_language_checkbox.isChecked():
             self.text1 = [s.strip() for s in re.split(r'[。.!?]', self.text_edit1.toPlainText()) if s.strip()]
@@ -1112,7 +1142,9 @@ Unless required by applicable law or agreed to in writing, software distributed 
             self.text1 = self.text_edit1.toPlainText().replace("/", ",").splitlines()
             self.text2 = self.text_edit2.toPlainText().replace("/", ",").splitlines()
 
-        self.current_index = 0
+        # Clear highlight
+        self.text_edit1.setExtraSelections([])
+        self.text_edit2.setExtraSelections([])
 
     def generate_01s_silent_wav(self):
         output_path = "SilentTemporary12345999.wav"
