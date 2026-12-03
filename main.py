@@ -236,6 +236,10 @@ class TTSApp(QWidget):
         self.pause1 = 0.0
         self.pause2 = 0.0
 
+        self.audio_format_list = [".ogg", ".mp3", ".wav"]
+
+        self.current_audio_format = ".ogg"
+
         self.layout = QVBoxLayout(self)
 
         first_row_layout = QHBoxLayout(self)
@@ -276,7 +280,6 @@ class TTSApp(QWidget):
 
         self.voice_combo1 = QComboBox()
         self.voice_combo1.addItems(self.voice_name_list)
-        self.voice_combo1.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.voice_combo1.currentIndexChanged.connect(self.on_voice1_change)
         voice_layout.addWidget(self.voice_combo1)
 
@@ -352,10 +355,7 @@ class TTSApp(QWidget):
         voice_layout.addWidget(voice_label)
 
         self.voice_combo2 = QComboBox()
-
         self.voice_combo2.addItems(self.voice_name_list)
-
-        self.voice_combo2.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.voice_combo2.currentIndexChanged.connect(self.on_voice2_change)
         voice_layout.addWidget(self.voice_combo2)
 
@@ -364,7 +364,6 @@ class TTSApp(QWidget):
 
         self.speaker_id_combo2 = QComboBox()
         self.speaker_id_combo2.addItems(self.speaker_id_list)
-        self.speaker_id_combo2.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.speaker_id_combo2.setFixedWidth(80)
         self.speaker_id_combo2.currentIndexChanged.connect(self.on_speaker_id2_change)
         voice_layout.addWidget(self.speaker_id_combo2)
@@ -434,6 +433,11 @@ class TTSApp(QWidget):
         self.speed_edit = QLineEdit("1.0")
         control_layout.addWidget(self.speed_edit)
         self.speed_edit.textChanged.connect(self.update_speed)
+
+        self.audio_format_combo = QComboBox()
+        self.audio_format_combo.addItems(self.audio_format_list)
+        self.audio_format_combo.currentIndexChanged.connect(self.on_audio_format_change)
+        control_layout.addWidget(self.audio_format_combo)
 
         self.save_btn = QPushButton("💾 Save")
         self.save_btn.clicked.connect(self.save_file)
@@ -536,6 +540,9 @@ class TTSApp(QWidget):
         except ValueError:
             self.speed_edit.setText("1.0")
             self.speed_factor = 1.0
+
+    def on_audio_format_change(self, index):
+        self.current_audio_format = self.audio_format_list[index]
 
     def toggle_play(self):
         if not self.text1:
@@ -784,7 +791,7 @@ class TTSApp(QWidget):
         else:
             ffmpeg_path = os.path.join(base_path, "ffmpeg-8.0-essentials_build", "bin", "ffmpeg")
 
-        output_ogg = os.path.join(current_dir, "Output.ogg")
+        output_ogg = os.path.join(current_dir, "Output" + self.current_audio_format)
 
         subprocess.run([
             ffmpeg_path,
