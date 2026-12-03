@@ -280,6 +280,7 @@ class TTSApp(QWidget):
 
         self.voice_combo1 = QComboBox()
         self.voice_combo1.addItems(self.voice_name_list)
+        self.voice_combo1.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.voice_combo1.currentIndexChanged.connect(self.on_voice1_change)
         voice_layout.addWidget(self.voice_combo1)
 
@@ -356,6 +357,7 @@ class TTSApp(QWidget):
 
         self.voice_combo2 = QComboBox()
         self.voice_combo2.addItems(self.voice_name_list)
+        self.voice_combo2.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.voice_combo2.currentIndexChanged.connect(self.on_voice2_change)
         voice_layout.addWidget(self.voice_combo2)
 
